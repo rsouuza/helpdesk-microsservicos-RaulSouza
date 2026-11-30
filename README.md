@@ -1,8 +1,6 @@
 # HelpDesk TI · Microsserviços
 
-**Vídeo de demonstração:** pendente de gravação. Substituir este texto pelo link do YouTube não listado ou do Google Drive antes da entrega.
-
-Sistema de chamados de TI em Python e FastAPI. Usuários, Inventário, Chamados e Notificações rodam em serviços separados. A interface usa preto, verde e detalhes em branco e continua disponível em `http://localhost:8000` pelo gateway.
+**Vídeo de demonstração:** 
 
 ## Como rodar
 
