@@ -1,0 +1,13 @@
+FROM python:3.12-slim
+RUN useradd --create-home --uid 10001 helpdesk && mkdir /dados && chown helpdesk /dados
+WORKDIR /app
+COPY requirements.txt .
+COPY servicos/usuarios/requirements.txt ./servicos/usuarios/requirements.txt
+RUN pip install --no-cache-dir -r servicos/usuarios/requirements.txt
+COPY comum ./comum
+COPY servicos/__init__.py ./servicos/__init__.py
+COPY servicos/usuarios ./servicos/usuarios
+USER helpdesk
+ENV DATABASE_URL=sqlite:////dados/usuarios.db PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+EXPOSE 8000
+CMD ["uvicorn", "servicos.usuarios.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]
