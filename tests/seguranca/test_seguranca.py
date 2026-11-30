@@ -1,17 +1,14 @@
-"""Testes de segurança: autenticação, permissões e validação de entrada."""
 from datetime import datetime, timedelta, timezone
 
 import jwt
 
-from app import config
-from tests.conftest import SENHA
+from comum import config
+SENHA = "Senha123"
 
 
 def abrir(cliente, h, **extra):
     return cliente.post("/chamados", headers=h, json={"titulo": "Teste", "descricao": "Teste", "prioridade": "baixa", **extra})
 
-
-# ---------- autenticação ----------
 
 def test_rotas_exigem_login(cliente, contas):
     for metodo, rota in [("get", "/chamados"), ("get", "/usuarios"), ("get", "/ativos"), ("get", "/notificacoes"),
@@ -32,7 +29,7 @@ def test_login_com_email_inexistente_tem_a_mesma_mensagem(cliente, contas):
 def test_bloqueio_apos_varias_senhas_erradas(cliente, contas):
     for _ in range(config.LOGIN_MAX_FALHAS):
         cliente.post("/auth/login", json={"email": "ana@x.com", "senha": "errada123"})
-    # mesmo com a senha certa, fica bloqueado por um tempo
+
     assert cliente.post("/auth/login", json={"email": "ana@x.com", "senha": SENHA}).status_code == 429
 
 
@@ -63,7 +60,7 @@ def test_token_expirado(cliente, contas):
 
 
 def test_senha_guardada_com_hash(sessao, contas):
-    from app.usuarios.modelos import Usuario
+    from servicos.usuarios.modelos import Usuario
     with sessao() as db:
         u = db.query(Usuario).filter_by(email="ana@x.com").one()
         assert SENHA not in u.senha_hash and u.senha_hash.startswith("scrypt$")
@@ -74,8 +71,6 @@ def test_senha_fraca_e_recusada(cliente, contas):
                      json={"nome": "Eva", "email": "eva@x.com", "perfil": "solicitante", "senha": "abcdefgh"})
     assert r.status_code == 422
 
-
-# ---------- permissões ----------
 
 def test_solicitante_nao_cria_usuario(cliente, contas):
     r = cliente.post("/usuarios", headers=contas["ana"]["headers"],
@@ -104,7 +99,7 @@ def test_solicitante_nao_atribui_nem_resolve(cliente, contas):
 
 def test_nao_da_para_abrir_chamado_em_nome_de_outro(cliente, contas):
     r = abrir(cliente, contas["ana"]["headers"], solicitante_id=contas["bia"]["id"])
-    assert r.status_code == 422  # campo extra é recusado
+    assert r.status_code == 422
 
 
 def test_nao_da_para_comentar_em_nome_de_outro(cliente, contas):
@@ -118,8 +113,6 @@ def test_notificacoes_sao_so_do_proprio_usuario(cliente, contas):
     abrir(cliente, contas["ana"]["headers"])
     assert cliente.get("/notificacoes", headers=contas["bia"]["headers"]).json() == []
 
-
-# ---------- entrada e respostas ----------
 
 def test_titulo_grande_demais(cliente, contas):
     assert abrir(cliente, contas["ana"]["headers"], titulo="x" * 500).status_code == 422
@@ -138,7 +131,7 @@ def test_texto_com_html_e_guardado_como_texto(cliente, contas):
 
 def test_tela_escapa_o_html():
     from pathlib import Path
-    js = (Path(__file__).parent.parent / "app" / "web" / "app.js").read_text()
+    js = (Path(__file__).resolve().parents[2] / "gateway" / "web" / "app.js").read_text()
     assert "const esc =" in js and "onclick" not in js
 
 

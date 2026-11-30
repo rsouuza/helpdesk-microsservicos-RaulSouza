@@ -1,12 +1,25 @@
 name: Testes e segurança
 on: [push, pull_request]
-
-# O workflow só pode ler o código (privilégio mínimo)
 permissions:
   contents: read
-
 jobs:
   testes:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        grupo: [usuarios, inventario, chamados, notificacoes, gateway, seguranca]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Testes por serviço
+        run: pytest -q tests/${{ matrix.grupo }}
+  auditoria:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -16,7 +29,22 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
-      - name: Testes (inclui testes de segurança)
-        run: pytest -q
-      - name: Dependências com falhas conhecidas
-        run: pip-audit -r requirements.txt
+      - run: pip-audit -r requirements.txt
+  integracao:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python configurar.py
+      - run: docker compose up --build -d --wait
+      - run: python scripts/verificar.py --falhas
+      - name: Logs dos serviços
+        if: failure()
+        run: docker compose logs --tail=100
+      - name: Encerrar serviços
+        if: always()
+        run: docker compose down

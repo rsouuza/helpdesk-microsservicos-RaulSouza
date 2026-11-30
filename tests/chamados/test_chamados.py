@@ -6,13 +6,14 @@ def abrir(cliente, contas, ativo, quem="ana", prioridade="alta", **extra):
     return cliente.post("/chamados", headers=contas[quem]["headers"], json=dados)
 
 
-def test_abrir_calcula_sla_e_notifica(cliente, contas, ativo):
+def test_abrir_calcula_sla_e_notifica(cliente, contas, ativo, entregar_eventos):
     r = abrir(cliente, contas, ativo, prioridade="critica")
     assert r.status_code == 201
     c = r.json()
     assert c["solicitante_id"] == contas["ana"]["id"]
     horas = (datetime.fromisoformat(c["prazo_sla"]) - datetime.fromisoformat(c["criado_em"])).total_seconds() / 3600
     assert round(horas) == 4
+    entregar_eventos()
     avisos = cliente.get("/notificacoes", headers=contas["ana"]["headers"]).json()
     assert avisos[0]["tipo"] == "ChamadoAberto"
 
@@ -21,10 +22,11 @@ def test_abrir_com_ativo_inexistente(cliente, contas, ativo):
     assert abrir(cliente, contas, ativo, ativo_id=999).status_code == 404
 
 
-def test_atribuir_muda_status_e_avisa_tecnico(cliente, contas, ativo):
+def test_atribuir_muda_status_e_avisa_tecnico(cliente, contas, ativo, entregar_eventos):
     cid = abrir(cliente, contas, ativo).json()["id"]
     r = cliente.patch(f"/chamados/{cid}/atribuir", headers=contas["carla"]["headers"], json={"tecnico_id": contas["carla"]["id"]})
     assert r.json()["status"] == "em_atendimento"
+    entregar_eventos()
     avisos = cliente.get("/notificacoes", headers=contas["carla"]["headers"]).json()
     assert avisos[0]["tipo"] == "ChamadoAtribuido"
 
@@ -40,7 +42,7 @@ def test_fluxo_completo_de_status(cliente, contas, ativo):
     tec = contas["carla"]["headers"]
     cliente.patch(f"/chamados/{cid}/atribuir", headers=tec, json={"tecnico_id": contas["carla"]["id"]})
     assert cliente.patch(f"/chamados/{cid}/status", headers=tec, json={"status": "resolvido"}).status_code == 200
-    # o próprio solicitante confirma e fecha
+
     r = cliente.patch(f"/chamados/{cid}/status", headers=contas["ana"]["headers"], json={"status": "fechado"})
     assert r.json()["status"] == "fechado"
 

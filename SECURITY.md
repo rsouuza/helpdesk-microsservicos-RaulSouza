@@ -1,37 +1,24 @@
 # Segurança
 
-Este projeto é didático, mas segue práticas de segurança reais. Esta página
-explica o que já está protegido e o que fica como responsabilidade de quem
-for colocar o sistema em produção.
+As rotas de negócio exigem `Authorization: Bearer <token>`. Login, saúde, tela e documentação são públicos. A documentação pode ser desativada com `DOCS=0`.
 
-## O que está protegido
+- Cada serviço valida o JWT com HS256, emissor fixo, validade e campos obrigatórios. O segredo vem de `JWT_SEGREDO` no `.env`, com pelo menos 32 caracteres. Não há segredo padrão no código.
+- A conta precisa existir e estar ativa. Os serviços consultam Usuários por HTTP com o token recebido. As permissões usam o perfil atual do cadastro.
+- Solicitantes só acessam os próprios chamados e avisos. Um chamado alheio retorna 404. O solicitante do chamado e o autor do comentário vêm da autenticação.
+- Senhas são guardadas com scrypt e sal aleatório. A API não devolve senhas nem hashes. A lista pública de usuários não mostra e-mails.
+- O login bloqueia tentativas depois de cinco falhas para o mesmo e-mail e endereço. O gateway descarta cabeçalhos de encaminhamento recebidos do cliente. O controle atual fica na memória de Usuários.
+- Campos extras são recusados e textos têm tamanho limitado. O corpo HTTP tem limite de 64 KB, inclusive sem `Content-Length`.
+- A interface escapa o texto recebido antes de inseri-lo no HTML. As respostas incluem CSP e cabeçalhos de proteção. Respostas autenticadas e login usam `Cache-Control: no-store`.
+- Cada banco fica em um volume exclusivo. Só o gateway publica `127.0.0.1:8000`; os serviços e o Redis ficam na rede interna.
+- As aplicações rodam sem privilégios, com sistema de arquivos somente leitura e sem capacidades adicionais. Apenas o volume de dados e `/tmp` permitem escrita.
+- Chamadas HTTP têm timeout e repassam o token. Falhas retornam 503 sem expor detalhes do banco.
+- Eventos são salvos na transação do chamado. O consumidor confirma depois da gravação e impede notificações duplicadas.
+- O GitHub Actions executa os testes de segurança e a auditoria com `pip-audit`.
 
-| Risco | Proteção |
-|---|---|
-| Acesso sem login | Todas as rotas, exceto `/auth/login`, `/saude` e a tela, exigem token JWT (`Authorization: Bearer ...`). |
-| Senhas vazadas do banco | Senhas guardadas só como hash **scrypt** com sal aleatório. A senha nunca é salva nem devolvida pela API. |
-| Adivinhar senhas | Bloqueio temporário após 5 tentativas erradas (por e-mail e endereço). Mensagem igual para e-mail inexistente e senha errada. |
-| Token falsificado | Token assinado (HS256) com segredo do servidor, com validade, emissor e algoritmo fixos (tokens `alg: none` são recusados). |
-| Ver ou mexer no que não é seu | Permissões por perfil: o solicitante só vê os próprios chamados e notificações; só técnicos e administradores atribuem e resolvem; só administradores criam usuários. |
-| Agir em nome de outra pessoa | O solicitante e o autor do comentário vêm do token, não do corpo da requisição. Campos extras são recusados. |
-| Descobrir o que existe | Chamado de outra pessoa responde "não encontrado" (404), sem revelar que existe. A lista de usuários não mostra e-mails. |
-| XSS na tela | Todo texto vindo da API é escapado antes de entrar no HTML; não há scripts embutidos na página; política CSP só permite scripts do próprio servidor. |
-| Clickjacking e outros | Cabeçalhos `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. |
-| Dados enormes | Limites de tamanho em todos os campos e corpo da requisição limitado a 64 KB. |
-| SQL injection | Acesso ao banco só pelo SQLAlchemy, com parâmetros (sem SQL montado com texto). |
-| Erros que vazam detalhes | Erros de banco respondem com mensagem genérica. |
-| Dependências vulneráveis | Versões fixas, `pip-audit` no GitHub Actions a cada envio e Dependabot semanal. |
-| Contêiner | Roda como usuário sem privilégios, sistema de arquivos somente leitura, sem capacidades extras, porta exposta só em `127.0.0.1`. |
-| Segredos no código | Segredos só por variável de ambiente (`.env`, fora do Git). |
+## Uso fora da atividade
 
-## Antes de usar em produção
+Use chave exclusiva, HTTPS, `DADOS_EXEMPLO=0` e `DOCS=0`. As contas de demonstração possuem senha conhecida.
 
-- Defina `JWT_SEGREDO` com pelo menos 32 caracteres aleatórios.
-- Rode com `DADOS_EXEMPLO=0` (os usuários de exemplo têm senha conhecida) e `DOCS=0`.
-- Coloque o sistema atrás de HTTPS (por exemplo, um proxy reverso com certificado).
-- Troque o SQLite por um banco gerenciado (PostgreSQL) com backup.
-- O limite de tentativas de login fica em memória: com várias instâncias, use um armazenamento compartilhado (Redis).
+Para várias instâncias de Usuários, compartilhe o armazenamento do limite de tentativas. Para escalar os bancos, use PostgreSQL separado por serviço e configure backups. A fila considera uma instância consumidora de Notificações; várias consumidoras exigem nomes distintos e recuperação dos eventos pendentes de consumidores inativos.
 
-## Como relatar um problema
-
-Encontrou uma falha? Não abra uma issue pública: envie os detalhes diretamente ao professor.
+Não inclua segredos ou tokens em commits, capturas de tela ou vídeos. Comunique problemas de segurança diretamente ao professor.
