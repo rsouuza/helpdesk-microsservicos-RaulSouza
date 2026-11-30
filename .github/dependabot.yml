@@ -9,6 +9,15 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: docker
+    directories:
+      - /gateway
+      - /servicos/usuarios
+      - /servicos/inventario
+      - /servicos/chamados
+      - /servicos/notificacoes
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
