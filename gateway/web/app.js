@@ -1,7 +1,5 @@
-// Tela do HelpDesk. Todo texto vindo da API passa por esc() antes de ir para o HTML,
-// para impedir que um título como <script> seja executado (XSS).
 "use strict";
-const API = "";  // em microsserviços, continua vazio: a tela é servida pelo gateway
+const API = "";
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (s) => new Date(s).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -30,9 +28,10 @@ const equipe = () => eu && (eu.perfil === "tecnico" || eu.perfil === "admin");
 
 async function carregar() {
   $("erro").textContent = "";
+  $("lista").innerHTML = '<tr><td colspan="7">Carregando chamados...</td></tr>';
+  $("avisos").textContent = "Carregando notificações...";
   eu = await req("GET", "/auth/eu");
   $("quem").textContent = eu.nome + " (" + eu.perfil + ")";
-  // Cada parte da tela carrega separada: se um serviço cair, o resto continua aparecendo
   const avisosDeFalha = [];
   const tentar = (caminho, padrao) => req("GET", caminho).catch((e) => { avisosDeFalha.push(e.message); return padrao; });
   const [lista, ativos, chamados, painel, avisos] = await Promise.all([
@@ -67,14 +66,21 @@ function acoes(c, tecnicos) {
   return "";
 }
 
-async function acao(f) { try { await f(); await carregar(); } catch (e) { $("erro").textContent = e.message; } }
+async function acao(f, botao) {
+  const texto = botao.textContent;
+  botao.disabled = true;
+  botao.textContent = "Aguarde...";
+  try { await f(); await carregar(); }
+  catch (e) { $("erro").textContent = e.message; }
+  finally { botao.disabled = false; botao.textContent = texto; }
+}
 
 $("lista").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-acao]");
   if (!b) return;
   const id = Number(b.dataset.id);
-  if (b.dataset.acao === "atribuir") acao(() => req("PATCH", `/chamados/${id}/atribuir`, { tecnico_id: Number($("t" + id).value) }));
-  else acao(() => req("PATCH", `/chamados/${id}/status`, { status: b.dataset.acao }));
+  if (b.dataset.acao === "atribuir") acao(() => req("PATCH", `/chamados/${id}/atribuir`, { tecnico_id: Number($("t" + id).value) }), b);
+  else acao(() => req("PATCH", `/chamados/${id}/status`, { status: b.dataset.acao }), b);
 });
 
 $("novo").addEventListener("submit", (e) => {
@@ -82,17 +88,21 @@ $("novo").addEventListener("submit", (e) => {
   acao(() => req("POST", "/chamados", {
     titulo: $("titulo").value, descricao: $("descricao").value, prioridade: $("prioridade").value,
     ativo_id: $("ativo").value ? Number($("ativo").value) : null,
-  }));
+  }), $("novo").querySelector("button"));
 });
 
 $("tela-login").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("erro-login").textContent = "";
+  const botao = $("tela-login").querySelector("button");
+  botao.disabled = true;
+  botao.textContent = "Entrando...";
   try {
     const r = await req("POST", "/auth/login", { email: $("email").value, senha: $("senha").value });
     guardarToken(r.access_token); $("senha").value = "";
     mostrar(true); await carregar();
   } catch (err) { $("erro-login").textContent = err.message; }
+  finally { botao.disabled = false; botao.textContent = "Entrar"; }
 });
 
 $("sair").addEventListener("click", sair);

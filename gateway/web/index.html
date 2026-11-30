@@ -8,7 +8,7 @@
 </head>
 <body>
 <header>
-  <div><b>HelpDesk TI</b> <span>· versão monolítica</span></div>
+  <div><b>HelpDesk TI</b> <span>· Raul Souza</span></div>
   <div class="usuario" id="barra" hidden><span id="quem"></span><button id="sair" type="button">Sair</button></div>
 </header>
 
@@ -18,7 +18,7 @@
   <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required value="carla@empresa.com">
   <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
   <p><button type="submit">Entrar</button></p>
-  <div id="erro-login" class="erro"></div>
+  <div id="erro-login" class="erro" role="alert"></div>
   <div class="contas">Contas de exemplo (senha definida em <code>SENHA_EXEMPLO</code>, veja o README):<br>
     <code>admin@empresa.com</code> administrador · <code>carla@empresa.com</code> técnica · <code>ana@empresa.com</code> solicitante</div>
 </form>
@@ -28,8 +28,8 @@
     <div class="kpis" id="kpis"></div>
     <div class="card">
       <h2>Chamados</h2>
-      <table><thead><tr><th>#</th><th>Chamado</th><th>Prioridade</th><th>Status</th><th>Técnico</th><th>Prazo (SLA)</th><th>Ações</th></tr></thead><tbody id="lista"></tbody></table>
-      <div id="erro" class="erro"></div>
+      <div class="tabela" tabindex="0" role="region" aria-label="Lista de chamados"><table><thead><tr><th>#</th><th>Chamado</th><th>Prioridade</th><th>Status</th><th>Técnico</th><th>Prazo (SLA)</th><th>Ações</th></tr></thead><tbody id="lista"></tbody></table></div>
+      <div id="erro" class="erro" role="alert"></div>
     </div>
   </section>
   <aside class="side">

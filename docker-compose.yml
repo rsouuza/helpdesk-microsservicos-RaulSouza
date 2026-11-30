@@ -1,22 +1,89 @@
+name: helpdesk-microsservicos
+
+x-aplicacao: &aplicacao
+  env_file: .env
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/saude', timeout=3)"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 15s
+
 services:
-  helpdesk:
-    build: .
-    ports:
-      - "127.0.0.1:8000:8000"   # só acessível pelo próprio computador
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      DADOS_EXEMPLO: ${DADOS_EXEMPLO:-1}
+  usuarios:
+    <<: *aplicacao
+    build:
+      context: .
+      dockerfile: servicos/usuarios/Dockerfile
     volumes:
-      - dados:/dados
-    read_only: true
-    tmpfs:
-      - /tmp
+      - usuarios_dados:/dados
+
+  inventario:
+    <<: *aplicacao
+    build:
+      context: .
+      dockerfile: servicos/inventario/Dockerfile
+    volumes:
+      - inventario_dados:/dados
+
+  chamados:
+    <<: *aplicacao
+    build:
+      context: .
+      dockerfile: servicos/chamados/Dockerfile
+    volumes:
+      - chamados_dados:/dados
+
+  notificacoes:
+    <<: *aplicacao
+    build:
+      context: .
+      dockerfile: servicos/notificacoes/Dockerfile
+    volumes:
+      - notificacoes_dados:/dados
+
+  gateway:
+    <<: *aplicacao
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      usuarios:
+        condition: service_healthy
+      inventario:
+        condition: service_healthy
+      chamados:
+        condition: service_healthy
+      notificacoes:
+        condition: service_healthy
+
+  fila:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
+    volumes:
+      - fila_dados:/data
+    restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
 volumes:
-  dados:
+  usuarios_dados:
+  inventario_dados:
+  chamados_dados:
+  notificacoes_dados:
+  fila_dados:
