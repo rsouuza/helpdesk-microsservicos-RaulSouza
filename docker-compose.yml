@@ -68,7 +68,7 @@ services:
         condition: service_healthy
 
   fila:
-    image: redis:7.4-alpine
+    image: redis:8.0-alpine
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
     volumes:
       - fila_dados:/data
